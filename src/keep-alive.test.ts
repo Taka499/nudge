@@ -4,9 +4,9 @@ import { Glob } from "bun";
 /**
  * GitHub disables a public repository's scheduled workflows after 60 days without activity, so every
  * scheduled workflow here, and every scheduled README example, re-enables itself on each run (plan
- * decision A31). The job stands alone: it holds `actions: write` and nothing else, and it waits for no
- * other job, so a failed check cannot stop it. It names only its own file: a workflow that a person
- * disabled does not run, so this can never undo their decision.
+ * decision A31; that this restarts the 60 days is likely, not documented). The job stands alone: it
+ * holds `actions: write` and nothing else, and it waits for no other job, so a failed check cannot stop
+ * it. It names only its own file and skips a workflow a person disabled, so it does not undo that.
  */
 
 const root = new URL("../", import.meta.url).pathname;
@@ -23,11 +23,13 @@ function isScheduled(doc: unknown): boolean {
 function problems(doc: unknown, file: string): string[] {
   const job = record(record(record(doc)["jobs"])["keep-alive"]);
   const steps = Array.isArray(job["steps"]) ? job["steps"].map(record) : [];
-  const run = `gh api --silent -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/${file}/enable"`;
+  const workflow = `repos/$GITHUB_REPOSITORY/actions/workflows/${file}`;
+  const run = `state="$(gh api "${workflow}" --jq .state)"\nif [ "$state" != disabled_manually ]; then gh api --silent -X PUT "${workflow}/enable"; fi\n`;
   const found: string[] = [];
   if (steps.length !== 1 || steps[0]?.["run"] !== run) found.push(`its one step must be: ${run}`);
   if (record(steps[0]?.["env"])["GH_TOKEN"] !== "${{ github.token }}") found.push("the step needs GH_TOKEN");
   if (!Bun.deepEquals(job["permissions"], { actions: "write" })) found.push("it must hold actions: write only");
+  if (job["timeout-minutes"] !== 5) found.push("it must stop after 5 minutes");
   if (job["needs"] !== undefined) found.push("it must wait for no other job");
   return found;
 }

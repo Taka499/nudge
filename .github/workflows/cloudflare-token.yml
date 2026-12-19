@@ -34,15 +34,19 @@ jobs:
           token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-  # Re-enables this workflow on every run, because GitHub disables schedules in a quiet public repository
-  # (docs/plans/EXECPLAN_NUDGE.md decision A31). Its own job, so it runs when the check fails and
+  # Re-enables this workflow on every run, unless a person disabled it while the run was under way.
+  # GitHub does not document that this restarts its 60 days, so it is a likely prevention, not a proven
+  # one (docs/plans/EXECPLAN_NUDGE.md decision A31). Its own job, so it runs when the check fails and
   # `actions: write` stays away from the Cloudflare token.
   keep-alive:
     if: vars.NUDGE_ENDPOINT != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       actions: write
     steps:
-      - run: gh api --silent -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/cloudflare-token.yml/enable"
+      - run: |
+          state="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/cloudflare-token.yml" --jq .state)"
+          if [ "$state" != disabled_manually ]; then gh api --silent -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/cloudflare-token.yml/enable"; fi
         env:
           GH_TOKEN: ${{ github.token }}
