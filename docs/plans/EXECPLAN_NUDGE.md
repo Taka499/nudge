@@ -200,6 +200,10 @@ After this plan, the user sees every unattended run's outcome as a Discord push,
   Rationale: Every outcome either reaches Discord or turns a job red, and a schedule that died shows as a missing monthly line; the cost is twelve quiet lines a year per repository.
   Date/Author: 2026-10-03 / user, choosing the agent's recommendation (monthly heartbeat; no Worker cron).
 
+- Decision (A31): Every scheduled workflow re-enables itself on each run, in a job of its own named `keep-alive` that holds only `actions: write` and calls `PUT /repos/{owner}/{repo}/actions/workflows/{file}/enable` with the built-in token. It adds prevention to A30 item 4, whose monthly line only makes a stopped schedule visible. The occasion: GitHub set this repository's `cloudflare-token.yml` to `disabled_inactivity` at the end of its run of 2026-12-14, 67 days after the last push (2026-10-08), although the workflow had run every Monday. It was re-enabled by hand on 2026-12-19, before the next Monday, so no check was missed. Unproven: GitHub documents neither what counts as activity nor that enabling restarts the 60 days. Known on 2026-12-19: the call answers 204 on a workflow that is already active and moves its `updated_at`, and other keepalive tools rely on it. The proof is this workflow still active more than 67 days after the last push here; if it is disabled again, use the rejected commit below. The job names only its own file, because a workflow a person disabled does not run and so cannot undo their decision, which one job enabling several files could. Rejected: committing a "last checked at" line on every run (activity beyond doubt, but `contents: write` in an unattended job and 52 bot commits a year on `main`, which takes only merges; the run list already records each check); a third-party keepalive action (one more pinned dependency for one API call, and GitHub has disabled the best-known one, `gautamkrishnar/keepalive-workflow`, for a terms-of-service violation it does not explain); a step inside `actions/cloudflare-token` (the permission would sit in the job that holds the Cloudflare token, and the other scheduled workflows need the same job without that action).
+  Rationale: One call, no commits and no new secret; a failure of the idea costs no more than today, because the monthly line still shows it.
+  Date/Author: 2026-12-19 / user, choosing the agent's recommendation over their own first idea of a log line, and asking for it in the other repositories too.
+
 
 ## Outcomes & Retrospective
 
@@ -317,6 +321,7 @@ In `src/discord.ts`, pure message builders `notifyMessage(identity, input, now)`
 ## Revision notes
 
 
+- 2026-12-19: Decision A31 (scheduled workflows re-enable themselves), after GitHub disabled this repository's token check for inactivity.
 - 2026-09-22: Created at scaffold time from the grill-me session's decisions A1–A11 and the facts gathered before it.
 - 2026-09-23: Decisions A12–A16 (self-hosted distribution, no tenant constant, composite actions, registration by App installation, setup guide) after a review of the roadmap against future install and distribution; Milestones 1–3 amended, Milestone 4 listed as deferred, acceptance and interfaces extended, `docs/adr/0002` amended.
 - 2026-09-23: Decision A17 (TypeScript 7 with Oxlint and tsgolint as the lint gate) and three Surprises entries from building the gate.
