@@ -4,7 +4,7 @@ import { Glob } from "bun";
 /**
  * GitHub disables a public repository's scheduled workflows after 60 days without activity, so every
  * scheduled workflow here, and every scheduled README example, re-enables itself on each run (plan
- * decision A31; that this restarts the 60 days is likely, not documented). The job stands alone: it
+ * decision A31; that this restarts the 60 days is likely, not documented or proven). The job stands alone: it
  * holds `actions: write` and nothing else, and it waits for no other job, so a failed check cannot stop
  * it. It names only its own file and skips a workflow a person disabled, so it does not undo that.
  */

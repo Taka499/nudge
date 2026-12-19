@@ -182,7 +182,7 @@ What it posts:
 | no answer, a failed transfer, 408, 429 or 5xx, or an answer it cannot read | "Cloudflare token check failed"; the token may be fine | fails |
 | active, more than 30 days left or no expiry date | "Cloudflare token OK" once, in the first week (UTC day 1–7) of each month; otherwise nothing | green |
 
-GitHub disables scheduled workflows in a public repository after 60 days without activity, and the check's own runs do not seem to count. The `keep-alive` job therefore re-enables the workflow on every run; change the file name in it if yours differs. GitHub does not document that this restarts the 60 days, so the monthly OK line stays as the proof (plan decision A31): a month without it means the check stopped, and you re-enable it under Actions. A workflow you disable yourself stays disabled. If the instance cannot be reached the job fails, and GitHub's own failure notification goes to whoever last changed the `cron` line.
+GitHub disables scheduled workflows in a public repository after 60 days without activity, and the check's own runs do not seem to count. The `keep-alive` job therefore re-enables the workflow on every run; change the file name in it if yours differs. GitHub does not document that this restarts the 60 days, so the monthly OK line stays as the proof (plan decision A31): a month without it means the check stopped, and you re-enable it under Actions. A workflow you disable yourself stays disabled, unless you do it in the instant between the two calls of a run already under way. If the instance cannot be reached the job fails, and GitHub's own failure notification goes to whoever last changed the `cron` line.
 
     actions/cloudflare-token   inputs: endpoint, token, account-id?
 
