@@ -1,8 +1,9 @@
 # Guards: this repository's own Cloudflare deploy token, the CLOUDFLARE_API_TOKEN that deploy.yml uses
 # (docs/plans/EXECPLAN_NUDGE.md decision A30, item 7). Weekly, actions/cloudflare-token warns in Discord
 # within 30 days of the token's expiry, reports a token Cloudflare refuses (and fails), and posts one OK
-# line in the first week of each month: a month without that line means GitHub disabled this schedule,
-# which it does in a public repository after 60 days without activity. The Worker runs on its own
+# line in the first week of each month: a month without that line means the schedule stopped. GitHub
+# disables schedules in a public repository after 60 days without activity, as it did to this one in
+# 2026-12, so the keep-alive job re-enables this workflow on every run. The Worker runs on its own
 # secrets and needs this token only to deploy, so the warning does not depend on the token it warns
 # about. The instance origin is the repository variable NUDGE_ENDPOINT, not a value in this file
 # (docs/adr/0004); without it the job is skipped, so a fork that has not set it runs nothing.
@@ -32,3 +33,20 @@ jobs:
           endpoint: ${{ vars.NUDGE_ENDPOINT }}
           token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # Re-enables this workflow on every run, unless a person disabled it while the run was under way.
+  # GitHub does not document that this restarts its 60 days, so it is a likely prevention, not a proven
+  # one (docs/plans/EXECPLAN_NUDGE.md decision A31). Its own job, so it runs when the check fails and
+  # `actions: write` stays away from the Cloudflare token.
+  keep-alive:
+    if: vars.NUDGE_ENDPOINT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: |
+          state="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/cloudflare-token.yml" --jq .state)"
+          if [ "$state" != disabled_manually ]; then gh api --silent -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/cloudflare-token.yml/enable"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
